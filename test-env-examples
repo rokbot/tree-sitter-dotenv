@@ -1,0 +1,46 @@
+# Basic variable assignments
+KEY=value
+KEY2=value123
+
+# Empty values
+EMPTY=
+EMPTY2=""
+
+# Values with spaces
+SPACED="hello world"
+SPACED2=hello world
+
+# Single quotes
+SINGLE='single quoted value'
+
+# Double quotes with escapes
+DOUBLE="double quoted with \"quotes\" and \\backslash"
+
+# Comments
+# This is a comment
+INLINE_COMMENT=value # This is an inline comment
+
+# Variable expansion (if supported)
+EXPANDED=$HOME
+EXPANDED2=${HOME}
+
+# Export statements
+EXPORTED=exported_value
+
+# Numbers
+NUMBER=123
+FLOAT=123.456
+
+# Boolean values
+BOOL=true
+BOOL2=false
+
+# Special characters
+SPECIAL=!@#$%^&*()
+
+# Multiline values (if supported)
+MULTILINE="line1\nline2"
+
+# Invalid variable names (should be handled gracefully)
+-INVALID=value
+2INVALID=value

@@ -22,15 +22,38 @@ module.exports = grammar({
       )
     ),
 
-    // A 'line' is either an assignment or a comment.
+    // A 'line' is either an assignment, export statement, or comment.
     // NOTE: This rule does NOT consume the newline, allowing 'source_file' to handle it.
     line: $ => choice(
       $.comment,
       $.variable_assignment,
+      $.export_statement,
     ),
 
     // A comment starts with '#' and captures everything until the end of the line.
     comment: $ => token(seq('#', /.*/)),
+
+    // Export statement: export KEY=VALUE or export KEY
+    export_statement: $ => seq(
+      'export',
+      $._whitespace,
+      $.variable_name,
+      optional(seq(
+        optional($._whitespace),
+        '=',
+        optional($._whitespace),
+        optional($.variable_value),
+        optional($._whitespace),
+        optional($.inline_comment)
+      ))
+    ),
+
+    // Inline comment: # comment after a value
+    inline_comment: $ => token(seq(
+      repeat1(/[ \t]/),
+      '#',
+      /.*/
+    )),
 
     // The core rule: KEY = VALUE
     variable_assignment: $ => seq(
@@ -39,11 +62,12 @@ module.exports = grammar({
       '=',
       optional($._whitespace),
       optional($.variable_value), // Value can be empty, e.g., 'VAR='
-      optional($._whitespace)
+      optional($._whitespace),
+      optional($.inline_comment)
     ),
 
-    // Variable name must start with a letter or underscore, followed by letters, numbers, or underscores.
-    // This is a common convention but might need adjustment for specific shell needs (e.g., if supporting hyphens).
+    // Variable name: starts with letter or underscore, followed by letters, numbers, underscores.
+    // More permissive than shell variables to support common .env conventions.
     variable_name: $ => /[a-zA-Z_][a-zA-Z0-9_]*/,
 
     // A variable value can be unquoted, single-quoted, or double-quoted.
@@ -53,29 +77,39 @@ module.exports = grammar({
       $.quoted_value_single
     ),
 
-    // Value without quotes: captures any characters until a newline or an unescaped '#'
-    // The '|' in the regex is used to *exclude* characters, preventing it from consuming comments.
-    unquoted_value: $ => /[^\r\n#]*/,
+    // Value without quotes: supports variable expansion and various value types.
+    unquoted_value: $ => repeat1(choice(
+      token.immediate(/[^\r\n#$\\]+/), // Regular characters excluding special chars
+      $.variable_expansion,             // Variable expansion
+      $.escape_sequence                // Escape sequences
+    )),
 
-    // Double-quoted value: allows for escaped characters inside (e.g., \" or \\)
+    // Double-quoted value: allows for escaped characters and variable expansion
     quoted_value_double: $ => seq(
       '"',
       repeat(choice(
-        token.immediate(/[^"\\]+/), // Non-quotes or non-slashes
-        $.escape_sequence          // Escaped characters
+        token.immediate(/[^"\\$]+/), // Non-quotes, non-slashes, non-dollar signs
+        $.escape_sequence,           // Escaped characters
+        $.variable_expansion         // Variable expansion like $VAR or ${VAR}
       )),
       '"'
     ),
 
-    // Single-quoted value: simple string, usually does not support escape sequences.
+    // Single-quoted value: literal string, no escape sequences or variable expansion.
     quoted_value_single: $ => seq(
       "'",
       repeat(token.immediate(/[^']+/)),
       "'"
     ),
 
-    // Standard escape sequence, e.g., \n, \t, \\, \"
-    escape_sequence: $ => token.immediate(seq('\\', /(\r\n|\r|\n|[^a-zA-Z0-9]|\n)/)),
+    // Standard escape sequences: \n, \t, \r, \\, \", \$, \`
+    escape_sequence: $ => token.immediate(seq('\\', /[ntr\\"$`]/)),
+
+    // Variable expansion: $VAR or ${VAR}
+    variable_expansion: $ => choice(
+      seq('$', $.variable_name),
+      seq('${', $.variable_name, '}')
+    ),
 
     // Whitespace used between tokens, like around the '=' sign.
     _whitespace: $ => token(repeat1(/[ \t]/)),
